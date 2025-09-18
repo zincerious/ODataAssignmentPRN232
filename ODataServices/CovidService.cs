@@ -1,4 +1,5 @@
 ﻿using CsvHelper;
+using Microsoft.EntityFrameworkCore;
 using ODataRepositories;
 using ODataRepositories.Models;
 using System.Data;
@@ -280,5 +281,44 @@ namespace ODataServices
             return DateTime.MinValue;
         }
 
+        public async Task<object> GetTreeMapAsync(string type, DateTime? date)
+        {
+            date ??= _dailyReportRepository.GetAllDailyReportsAsync().Max(x => x.LastUpdate);
+
+            var reports = await _dailyReportRepository.GetAllDailyReportsAsync()
+                            .Where(x => x.LastUpdate!.Value.Date == date!.Value.Date)
+                            .Select(x => new
+                            {
+                                x.CountryRegion,
+                                x.Confirmed,
+                                x.Deaths,
+                                x.Recovered,
+                                x.Active
+                            })
+                            .ToListAsync();
+
+            var grouped = reports.GroupBy(x => x.CountryRegion)
+                                 .Select(g => new
+                                 {
+                                     Country = g.Key,
+                                     Value = type.ToLower() == "deaths" ? g.Sum(x => x.Deaths ?? 0) :
+                                             type.ToLower() == "recovered" ? g.Sum(x => x.Recovered ?? 0) :
+                                             type.ToLower() == "active" ? g.Sum(x => x.Active ?? 0) :
+                                             g.Sum(x => x.Confirmed ?? 0)
+                                 })
+                                 .OrderByDescending(x => x.Value)
+                                 .ToList();
+
+            var total = grouped.Sum(x => x.Value);
+
+            var data = grouped.Select(x => new
+            {
+                country = x.Country,
+                cases = x.Value,
+                percent = total > 0 ? Math.Round(x.Value * 100.0 / total, 2) : 0
+            }).OrderByDescending(x => x.cases).ToList();
+
+            return new { total, data };
+        }
     }
 }

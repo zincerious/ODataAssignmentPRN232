@@ -71,5 +71,12 @@ namespace ODataAssignment.ThangTQ.Controllers
             await _covidService.RebuildDailyReportsAsync();
             return Ok("Rebuild daily reports completed.");
         }
+
+        [HttpGet("treemap")]
+        public async Task<IActionResult> GetTreeMap([FromQuery] string type, [FromQuery] DateTime? date)
+        {
+            var result = await _covidService.GetTreeMapAsync(type, date);
+            return Ok(result);
+        }
     }
 }
