@@ -283,7 +283,7 @@ namespace ODataServices
 
         public async Task<object> GetTreeMapAsync(string type, DateTime? date)
         {
-            date ??= _dailyReportRepository.GetAllDailyReportsAsync().Max(x => x.LastUpdate);
+            date ??= await _dailyReportRepository.GetAllDailyReportsAsync().MaxAsync(x => x.LastUpdate);
 
             var reports = await _dailyReportRepository.GetAllDailyReportsAsync()
                             .Where(x => x.LastUpdate!.Value.Date == date!.Value.Date)
@@ -297,6 +297,20 @@ namespace ODataServices
                             })
                             .ToListAsync();
 
+            Dictionary<string, long> prevConfirmed = new();
+
+            if (type.ToLower() == "dailyIncrease")
+            {
+                var prevDate = date.Value.AddDays(-1).Date;
+                var reportsPrev = await _dailyReportRepository.GetAllDailyReportsAsync()
+                                        .Where(x => x.LastUpdate!.Value.Date == prevDate)
+                                        .Select(x => new
+                                        {
+                                            x.CountryRegion, x.Confirmed
+                                        })
+                                        .ToListAsync();
+            }
+
             var grouped = reports.GroupBy(x => x.CountryRegion)
                                  .Select(g => new
                                  {
@@ -304,6 +318,8 @@ namespace ODataServices
                                      Value = type.ToLower() == "deaths" ? g.Sum(x => x.Deaths ?? 0) :
                                              type.ToLower() == "recovered" ? g.Sum(x => x.Recovered ?? 0) :
                                              type.ToLower() == "active" ? g.Sum(x => x.Active ?? 0) :
+                                             type.ToLower() == "dailyIncrease" ? 
+                                                (g.Sum(x => x.Confirmed ?? 0) - (prevConfirmed.ContainsKey(g.Key) ? prevConfirmed[g.Key] : 0)) :
                                              g.Sum(x => x.Confirmed ?? 0)
                                  })
                                  .OrderByDescending(x => x.Value)
