@@ -1,0 +1,6 @@
+@ODataAssignment.ThangTQ_HostAddress = http://localhost:5113
+
+GET {{ODataAssignment.ThangTQ_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
